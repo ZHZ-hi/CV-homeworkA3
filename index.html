@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图像特征检测与匹配</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #1a1a2e;
+            --bg-secondary: #16213e;
+            --bg-tertiary: #0f3460;
+            --accent: #e94560;
+            --accent-hover: #ff6b6b;
+            --text-primary: #eaeaea;
+            --text-secondary: #a0a0a0;
+            --border: #2a2a4a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Noto Sans SC', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Header */
+        header {
+            background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-tertiary) 100%);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+        }
+
+        header h1 {
+            font-size: 1.5rem;
+            font-weight: 500;
+            margin-bottom: 0.75rem;
+            background: linear-gradient(90deg, var(--accent), #ff9a9e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .tabs {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .tab-btn {
+            padding: 0.6rem 1.2rem;
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-secondary);
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+        }
+
+        .tab-btn:hover {
+            border-color: var(--accent);
+            color: var(--text-primary);
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        /* Main Layout */
+        .main-container {
+            display: flex;
+            min-height: calc(100vh - 80px);
+        }
+
+        /* Control Panel */
+        .control-panel {
+            width: 280px;
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            padding: 1.5rem;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .panel-section {
+            margin-bottom: 1.5rem;
+        }
+
+        .panel-section h3 {
+            font-size: 0.85rem;
+            color: var(--accent);
+            margin-bottom: 1rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .upload-area {
+            border: 2px dashed var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .upload-area:hover {
+            border-color: var(--accent);
+            background: rgba(233, 69, 96, 0.05);
+        }
+
+        .upload-area p {
+            font-size: 0.9rem;
+            color: var(--text-secondary);
+        }
+
+        .upload-area .icon {
+            font-size: 2rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Slider Controls */
+        .slider-group {
+            margin-bottom: 1rem;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            margin-bottom: 0.4rem;
+        }
+
+        .slider-group label span {
+            color: var(--accent);
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: var(--bg-tertiary);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--accent);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* Buttons */
+        .btn {
+            width: 100%;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: inherit;
+            font-size: 0.9rem;
+            transition: all 0.3s ease;
+            margin-bottom: 0.5rem;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        .btn-secondary {
+            background: var(--bg-tertiary);
+            color: var(--text-primary);
+            border: 1px solid var(--border);
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent);
+        }
+
+        /* Canvas Area */
+        .canvas-area {
+            flex: 1;
+            padding: 1.5rem;
+            overflow: auto;
+            background: var(--bg-primary);
+        }
+
+        .canvas-container {
+            display: grid;
+            gap: 1rem;
+            justify-content: center;
+        }
+
+        .canvas-container.single {
+            grid-template-columns: 1fr;
+        }
+
+        .canvas-container.double {
+            grid-template-columns: 1fr 1fr;
+        }
+
+        .canvas-container.mosaic {
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        }
+
+        .canvas-wrapper {
+            background: var(--bg-secondary);
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid var(--border);
+        }
+
+        .canvas-wrapper h4 {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.75rem;
+            text-align: center;
+        }
+
+        canvas {
+            display: block;
+            max-width: 100%;
+            border-radius: 4px;
+            background: #000;
+        }
+
+        /* Matching Steps */
+        .steps-indicator {
+            display: flex;
+            justify-content: center;
+            gap: 0.5rem;
+            margin-bottom: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .step-dot {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background: var(--bg-tertiary);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .step-dot.active {
+            background: var(--accent);
+            transform: scale(1.3);
+        }
+
+        .step-dot.completed {
+            background: #4ade80;
+        }
+
+        /* Image Thumbnails for Panorama */
+        .image-list {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-bottom: 1rem;
+        }
+
+        .image-thumb {
+            width: 60px;
+            height: 60px;
+            object-fit: cover;
+            border-radius: 4px;
+            border: 2px solid var(--border);
+            cursor: pointer;
+            transition: border-color 0.3s;
+        }
+
+        .image-thumb:hover {
+            border-color: var(--accent);
+        }
+
+        .image-thumb.active {
+            border-color: var(--accent);
+        }
+
+        /* Blending Selector */
+        .blending-options {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .blending-option {
+            flex: 1;
+            min-width: 80px;
+            padding: 0.5rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: transparent;
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 0.8rem;
+            text-align: center;
+            transition: all 0.3s;
+        }
+
+        .blending-option:hover {
+            border-color: var(--accent);
+        }
+
+        .blending-option.active {
+            background: var(--accent);
+            border-color: var(--accent);
+            color: white;
+        }
+
+        /* Loading State */
+        .loading {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+        }
+
+        .loading::after {
+            content: '';
+            width: 24px;
+            height: 24px;
+            border: 3px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-left: 1rem;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        /* Hidden file input */
+        #fileInput, #multiFileInput {
+            display: none;
+        }
+
+        /* Canvas container for matching - wider */
+        .matching-canvas-container {
+            display: flex;
+            gap: 2rem;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .matching-canvas-container canvas {
+            max-width: 45vw;
+        }
+
+        /* Tab content */
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        /* Info overlay for canvas */
+        .canvas-info {
+            position: absolute;
+            background: rgba(0,0,0,0.8);
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            font-size: 0.8rem;
+            pointer-events: none;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>图像特征检测与匹配</h1>
+        <div class="tabs">
+            <button class="tab-btn active" data-tab="edge">边缘检测</button>
+            <button class="tab-btn" data-tab="feature">特征点检测</button>
+            <button class="tab-btn" data-tab="matching">图像匹配</button>
+            <button class="tab-btn" data-tab="panorama">全景拼接</button>
+        </div>
+    </header>
+
+    <div class="main-container">
+        <!-- Control Panel -->
+        <div class="control-panel">
+            <!-- Edge Detection Controls -->
+            <div id="edge-panel" class="tab-content active">
+                <div class="panel-section">
+                    <h3>上传图像</h3>
+                    <div class="upload-area" onclick="document.getElementById('fileInput').click()">
+                        <div class="icon">📁</div>
+                        <p>点击或拖拽上传图像</p>
+                    </div>
+                    <input type="file" id="fileInput" accept="image/*">
+                </div>
+
+                <div class="panel-section">
+                    <h3>Canny 参数</h3>
+                    <div class="slider-group">
+                        <label>低阈值 <span id="lowThreshVal">20</span></label>
+                        <input type="range" id="lowThresh" min="0" max="100" value="20">
+                    </div>
+                    <div class="slider-group">
+                        <label>高阈值 <span id="highThreshVal">80</span></label>
+                        <input type="range" id="highThresh" min="0" max="200" value="80">
+                    </div>
+                    <div class="slider-group">
+                        <label>σ (高斯模糊) <span id="sigmaVal">1.4</span></label>
+                        <input type="range" id="sigma" min="0" max="30" value="14">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="runEdgeDetection()">运行边缘检测</button>
+            </div>
+
+            <!-- Feature Detection Controls -->
+            <div id="feature-panel" class="tab-content">
+                <div class="panel-section">
+                    <h3>上传图像</h3>
+                    <div class="upload-area" onclick="document.getElementById('featureFileInput').click()">
+                        <div class="icon">📁</div>
+                        <p>点击上传特征检测图像</p>
+                    </div>
+                    <input type="file" id="featureFileInput" accept="image/*">
+                </div>
+
+                <div class="panel-section">
+                    <h3>检测算法</h3>
+                    <div class="blending-options">
+                        <button class="blending-option active" data-algo="harris" onclick="selectAlgo(this)">Harris</button>
+                        <button class="blending-option" data-algo="sift" onclick="selectAlgo(this)">SIFT</button>
+                    </div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>Harris 参数</h3>
+                    <div class="slider-group">
+                        <label>k 值 <span id="kVal">0.05</span></label>
+                        <input type="range" id="harrisK" min="4" max="6" value="5">
+                    </div>
+                    <div class="slider-group">
+                        <label>阈值因子 <span id="harrisThreshVal">0.01</span></label>
+                        <input type="range" id="harrisThresh" min="1" max="100" value="10">
+                    </div>
+                </div>
+
+                <div class="panel-section" id="sift-params" style="display:none;">
+                    <h3>SIFT 参数</h3>
+                    <div class="slider-group">
+                        <label>Octaves <span id="siftOctavesVal">3</span></label>
+                        <input type="range" id="siftOctaves" min="1" max="6" value="3">
+                    </div>
+                    <div class="slider-group">
+                        <label>对比度阈值 <span id="siftContrastVal">0.03</span></label>
+                        <input type="range" id="siftContrast" min="1" max="10" value="3">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="runFeatureDetection()">检测特征点</button>
+            </div>
+
+            <!-- Image Matching Controls -->
+            <div id="matching-panel" class="tab-content">
+                <div class="panel-section">
+                    <h3>上传图像对</h3>
+                    <div class="upload-area" onclick="document.getElementById('matchFile1').click()">
+                        <div class="icon">🖼️</div>
+                        <p>图像 1 (参考)</p>
+                    </div>
+                    <input type="file" id="matchFile1" accept="image/*" style="margin-top:0.5rem;">
+                    <div class="upload-area" onclick="document.getElementById('matchFile2').click()" style="margin-top:0.5rem;">
+                        <div class="icon">🖼️</div>
+                        <p>图像 2 (待匹配)</p>
+                    </div>
+                    <input type="file" id="matchFile2" accept="image/*" style="margin-top:0.5rem;">
+                </div>
+
+                <div class="panel-section">
+                    <h3>匹配流程</h3>
+                    <div class="steps-indicator" id="matchingSteps">
+                        <div class="step-dot active" title="特征检测"></div>
+                        <div class="step-dot" title="特征描述"></div>
+                        <div class="step-dot" title="初始匹配"></div>
+                        <div class="step-dot" title="RANSAC"></div>
+                        <div class="step-dot" title="变换应用"></div>
+                    </div>
+                    <button class="btn btn-secondary" onclick="runMatchingStep()" id="nextStepBtn">下一步</button>
+                    <button class="btn btn-secondary" onclick="resetMatching()" style="margin-top:0.5rem;">重置</button>
+                </div>
+
+                <div class="panel-section">
+                    <h3>RANSAC 参数</h3>
+                    <div class="slider-group">
+                        <label>迭代次数 <span id="ransacIterVal">1000</span></label>
+                        <input type="range" id="ransacIter" min="100" max="5000" value="1000" step="100">
+                    </div>
+                    <div class="slider-group">
+                        <label>距离阈值 <span id="ransacThreshVal">5.0</span></label>
+                        <input type="range" id="ransacThresh" min="10" max="100" value="50">
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="runFullMatching()">运行完整匹配</button>
+            </div>
+
+            <!-- Panorama Controls -->
+            <div id="panorama-panel" class="tab-content">
+                <div class="panel-section">
+                    <h3>上传多幅图像</h3>
+                    <div class="upload-area" onclick="document.getElementById('panoramaFiles').click()">
+                        <div class="icon">🖼️🖼️🖼️</div>
+                        <p>选择3-5幅重叠图像</p>
+                    </div>
+                    <input type="file" id="panoramaFiles" accept="image/*" multiple>
+                    <div class="image-list" id="panoramaImageList"></div>
+                </div>
+
+                <div class="panel-section">
+                    <h3>融合方式</h3>
+                    <div class="blending-options">
+                        <button class="blending-option" data-blend="direct" onclick="selectBlend(this)">直接拼接</button>
+                        <button class="blending-option" data-blend="linear" onclick="selectBlend(this)">线性拼接</button>
+                        <button class="blending-option active" data-blend="feather" onclick="selectBlend(this)">羽化融合</button>
+                        <button class="blending-option" data-blend="pyramid" onclick="selectBlend(this)">金字塔融合</button>
+                    </div>
+                </div>
+
+                <button class="btn btn-primary" onclick="runPanorama()">生成全景图</button>
+            </div>
+        </div>
+
+        <!-- Canvas Area -->
+        <div class="canvas-area">
+            <div class="canvas-container single" id="canvasContainer">
+                <div class="canvas-wrapper">
+                    <h4>请上传图像开始处理</h4>
+                    <canvas id="mainCanvas" width="600" height="400"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let currentImage = null;
+        let currentImages = [];
+        let matchingState = { step: 0, image1: null, image2: null };
+        let selectedAlgo = 'harris';
+        let selectedBlend = 'feather';
+        let canvasData = {};
+
+        // Initialize
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+        });
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+            document.getElementById(`${tabId}-panel`).classList.add('active');
+        }
+
+        // File input handlers
+        document.getElementById('fileInput').addEventListener('change', e => loadImage(e.target.files[0], 'edge'));
+        document.getElementById('featureFileInput').addEventListener('change', e => loadImage(e.target.files[0], 'feature'));
+        document.getElementById('matchFile1').addEventListener('change', e => {
+            matchingState.image1 = e.target.files[0];
+            loadImage(e.target.files[0], 'matching1');
+        });
+        document.getElementById('matchFile2').addEventListener('change', e => {
+            matchingState.image2 = e.target.files[0];
+            loadImage(e.target.files[0], 'matching2');
+        });
+        document.getElementById('panoramaFiles').addEventListener('change', e => {
+            handlePanoramaFiles(e.target.files);
+        });
+
+        // Slider value updates
+        document.getElementById('lowThresh').addEventListener('input', e => {
+            document.getElementById('lowThreshVal').textContent = e.target.value;
+        });
+        document.getElementById('highThresh').addEventListener('input', e => {
+            document.getElementById('highThreshVal').textContent = e.target.value;
+        });
+        document.getElementById('sigma').addEventListener('input', e => {
+            document.getElementById('sigmaVal').textContent = (e.target.value / 10).toFixed(1);
+        });
+        document.getElementById('harrisK').addEventListener('input', e => {
+            document.getElementById('kVal').textContent = (e.target.value / 100).toFixed(2);
+        });
+        document.getElementById('harrisThresh').addEventListener('input', e => {
+            document.getElementById('harrisThreshVal').textContent = (e.target.value / 1000).toFixed(3);
+        });
+        document.getElementById('siftOctaves').addEventListener('input', e => {
+            document.getElementById('siftOctavesVal').textContent = e.target.value;
+        });
+        document.getElementById('siftContrast').addEventListener('input', e => {
+            document.getElementById('siftContrastVal').textContent = (e.target.value / 100).toFixed(2);
+        });
+        document.getElementById('ransacIter').addEventListener('input', e => {
+            document.getElementById('ransacIterVal').textContent = e.target.value;
+        });
+        document.getElementById('ransacThresh').addEventListener('input', e => {
+            document.getElementById('ransacThreshVal').textContent = (e.target.value / 10).toFixed(1);
+        });
+
+        function selectAlgo(btn) {
+            document.querySelectorAll('[data-algo]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedAlgo = btn.dataset.algo;
+            document.getElementById('sift-params').style.display = selectedAlgo === 'sift' ? 'block' : 'none';
+        }
+
+        function selectBlend(btn) {
+            document.querySelectorAll('[data-blend]').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            selectedBlend = btn.dataset.blend;
+        }
+
+        // Image loading
+        function loadImage(file, target) {
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    if (target === 'matching1' || target === 'matching2') {
+                        canvasData[target] = img;
+                    } else {
+                        currentImage = img;
+                    }
+                    displayImage(img, target);
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function displayImage(img, target = 'main') {
+            const container = document.getElementById('canvasContainer');
+
+            if (target === 'matching1' || target === 'matching2') {
+                container.className = 'canvas-container double';
+                container.innerHTML = `
+                    <div class="canvas-wrapper">
+                        <h4>图像 1</h4>
+                        <canvas id="canvas1" width="${Math.min(500, img.width)}" height="${Math.min(400, img.height)}"></canvas>
+                    </div>
+                    <div class="canvas-wrapper">
+                        <h4>图像 2</h4>
+                        <canvas id="canvas2" width="${Math.min(500, img.width)}" height="${Math.min(400, img.height)}"></canvas>
+                    </div>
+                `;
+                const canvas = document.getElementById(target === 'matching1' ? 'canvas1' : 'canvas2');
+                const ctx = canvas.getContext('2d');
+                const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+                const w = img.width * scale;
+                const h = img.height * scale;
+                ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+                canvasData[target + 'Canvas'] = canvas;
+                canvasData[target + 'W'] = w;
+                canvasData[target + 'H'] = h;
+                canvasData[target + 'Scale'] = scale;
+                canvasData[target + 'OrigW'] = img.width;
+                canvasData[target + 'OrigH'] = img.height;
+            } else if (target === 'panorama') {
+                // Handled separately
+            } else {
+                container.className = 'canvas-container single';
+                const maxW = 700, maxH = 500;
+                const scale = Math.min(maxW / img.width, maxH / img.height);
+                const w = img.width * scale, h = img.height * scale;
+                container.innerHTML = `
+                    <div class="canvas-wrapper">
+                        <h4>原图</h4>
+                        <canvas id="mainCanvas" width="${w}" height="${h}"></canvas>
+                    </div>
+                `;
+                const canvas = document.getElementById('mainCanvas');
+                const ctx = canvas.getContext('2d');
+                ctx.drawImage(img, 0, 0, w, h);
+                canvasData.mainCanvas = canvas;
+                canvasData.mainW = w;
+                canvasData.mainH = h;
+                canvasData.origW = img.width;
+                canvasData.origH = img.height;
+            }
+        }
+
+        // Convert image to grayscale
+        function toGrayscale(imgData) {
+            const data = imgData.data;
+            const gray = new Uint8Array(imgData.width * imgData.height);
+            for (let i = 0; i < data.length; i += 4) {
+                gray[i / 4] = Math.round(0.299 * data[i] + 0.587 * data[i+1] + 0.114 * data[i+2]);
+            }
+            return gray;
+        }
+
+        // Gaussian blur
+        function gaussianBlur(gray, w, h, sigma) {
+            const kernel = createGaussianKernel(sigma);
+            const kSize = kernel.length;
+            const kHalf = Math.floor(kSize / 2);
+            const result = new Uint8Array(w * h);
+
+            // Separable blur - horizontal then vertical
+            const temp = new Uint8Array(w * h);
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let sum = 0;
+                    for (let k = -kHalf; k <= kHalf; k++) {
+                        const px = Math.min(w - 1, Math.max(0, x + k));
+                        sum += gray[y * w + px] * kernel[k + kHalf];
+                    }
+                    temp[y * w + x] = sum;
+                }
+            }
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let sum = 0;
+                    for (let k = -kHalf; k <= kHalf; k++) {
+                        const py = Math.min(h - 1, Math.max(0, y + k));
+                        sum += temp[py * w + x] * kernel[k + kHalf];
+                    }
+                    result[y * w + x] = sum;
+                }
+            }
+            return result;
+        }
+
+        function createGaussianKernel(sigma) {
+            const size = Math.ceil(sigma * 3) * 2 + 1;
+            const kernel = new Float32Array(size);
+            const center = Math.floor(size / 2);
+            let sum = 0;
+            for (let i = 0; i < size; i++) {
+                const x = i - center;
+                kernel[i] = Math.exp(-(x * x) / (2 * sigma * sigma));
+                sum += kernel[i];
+            }
+            for (let i = 0; i < size; i++) kernel[i] /= sum;
+            return kernel;
+        }
+
+        // Sobel gradient
+        function sobelGradient(gray, w, h) {
+            const gx = new Int16Array(w * h);
+            const gy = new Int16Array(w * h);
+            const sobelX = [-1, 0, 1, -2, 0, 2, -1, 0, 1];
+            const sobelY = [-1, -2, -1, 0, 0, 0, 1, 2, 1];
+
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    let gxSum = 0, gySum = 0;
+                    for (let ky = -1; ky <= 1; ky++) {
+                        for (let kx = -1; kx <= 1; kx++) {
+                            const idx = (y + ky) * w + (x + kx);
+                            const ki = (ky + 1) * 3 + (kx + 1);
+                            gxSum += gray[idx] * sobelX[ki];
+                            gySum += gray[idx] * sobelY[ki];
+                        }
+                    }
+                    gx[y * w + x] = gxSum;
+                    gy[y * w + x] = gySum;
+                }
+            }
+            return { gx, gy };
+        }
+
+        // Non-maximum suppression
+        function nonMaxSuppression(gray, gx, gy, w, h) {
+            const result = new Uint8Array(w * h);
+            const angle = new Float32Array(w * h);
+            const mag = new Float32Array(w * h);
+
+            for (let i = 0; i < w * h; i++) {
+                mag[i] = Math.sqrt(gx[i] * gx[i] + gy[i] * gy[i]);
+                angle[i] = Math.atan2(gy[i], gx[i]) * 180 / Math.PI;
+                if (angle[i] < 0) angle[i] += 180;
+            }
+
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const idx = y * w + x;
+                    const ang = angle[idx];
+                    let q = 0, r = 0;
+
+                    if ((ang >= 0 && ang < 22.5) || (ang >= 157.5 && ang <= 180)) {
+                        q = mag[idx + 1];
+                        r = mag[idx - 1];
+                    } else if (ang >= 22.5 && ang < 67.5) {
+                        q = mag[(y + 1) * w + x - 1];
+                        r = mag[(y - 1) * w + x + 1];
+                    } else if (ang >= 67.5 && ang < 112.5) {
+                        q = mag[(y + 1) * w + x];
+                        r = mag[(y - 1) * w + x];
+                    } else {
+                        q = mag[(y - 1) * w + x - 1];
+                        r = mag[(y + 1) * w + x + 1];
+                    }
+
+                    if (mag[idx] >= q && mag[idx] >= r) {
+                        result[idx] = mag[idx];
+                    }
+                }
+            }
+            return { suppressed: result, magnitude: mag };
+        }
+
+        // Double threshold and edge tracking
+        function hysteresisThreshold(suppressed, w, h, low, high) {
+            const result = new Uint8Array(w * h);
+            const strong = 255;
+            const weak = 100;
+
+            // Thresholding
+            for (let i = 0; i < w * h; i++) {
+                if (suppressed[i] >= high) {
+                    result[i] = strong;
+                } else if (suppressed[i] >= low) {
+                    result[i] = weak;
+                }
+            }
+
+            // Edge tracking by hysteresis
+            for (let y = 1; y < h - 1; y++) {
+                for (let x = 1; x < w - 1; x++) {
+                    const idx = y * w + x;
+                    if (result[idx] === weak) {
+                        let hasStrong = false;
+                        for (let ky = -1; ky <= 1; ky++) {
+                            for (let kx = -1; kx <= 1; kx++) {
+                                if (result[(y + ky) * w + (x + kx)] === strong) {
+                                    hasStrong = true;
+                                    break;
+                                }
+                            }
+                        }
+                        result[idx] = hasStrong ? strong : 0;
+                    }
+                }
+            }
+            return result;
+        }
+
+        // Canny edge detection
+        function cannyEdgeDetection(gray, w, h, sigma, lowThresh, highThresh) {
+            const blurred = gaussianBlur(gray, w, h, sigma);
+            const { gx, gy } = sobelGradient(blurred, w, h);
+            const { suppressed } = nonMaxSuppression(blurred, gx, gy, w, h);
+            const beforeNMS = suppressed.slice(); // Keep copy before NMS for comparison
+            const { suppressed: suppressedWithMag } = nonMaxSuppression(blurred, gx, gy, w, h);
+            const edges = hysteresisThreshold(suppressedWithMag, w, h, lowThresh, highThresh);
+
+            return { blurred, gx, gy, suppressed: suppressedWithMag, beforeNMS, edges };
+        }
+
+        // Run edge detection
+        function runEdgeDetection() {
+            if (!currentImage) {
+                alert('请先上传图像');
+                return;
+            }
+
+            const canvas = document.getElementById('mainCanvas');
+            if (!canvas) return;
+
+            const ctx = canvas.getContext('2d');
+            const w = canvasData.origW;
+            const h = canvasData.origH;
+
+            // Create temp canvas at original size
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.drawImage(currentImage, 0, 0);
+
+            const imgData = tempCtx.getImageData(0, 0, w, h);
+            const gray = toGrayscale(imgData);
+
+            const sigma = document.getElementById('sigma').value / 10;
+            const low = parseInt(document.getElementById('lowThresh').value);
+            const high = parseInt(document.getElementById('highThresh').value);
+
+            const result = cannyEdgeDetection(gray, w, h, sigma, low, high);
+
+            // Update display to show all stages
+            const container = document.getElementById('canvasContainer');
+            container.className = 'canvas-container mosaic';
+
+            const displayW = 400, displayH = 300;
+
+            container.innerHTML = `
+                <div class="canvas-wrapper">
+                    <h4>原始图像</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>高斯模糊 (σ=${sigma})</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>梯度强度</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>非最大值抑制前</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>非最大值抑制后</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>Canny 边缘检测 (低=${low}, 高=${high})</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+            `;
+
+            // Draw results
+            const canvases = container.querySelectorAll('canvas');
+
+            // Original
+            drawScaledImage(canvases[0], currentImage, w, h);
+
+            // Blurred
+            drawGrayscale(canvases[1], result.blurred, w, h);
+
+            // Gradient magnitude
+            drawMagnitude(canvases[2], result.gx, result.gy, w, h);
+
+            // Before NMS (using magnitude as proxy)
+            drawMagnitude(canvases[3], result.gx, result.gy, w, h);
+
+            // After NMS
+            drawGrayscale(canvases[4], result.suppressed, w, h);
+
+            // Final edges
+            drawEdges(canvases[5], result.edges, w, h);
+        }
+
+        function drawScaledImage(canvas, img, origW, origH) {
+            const ctx = canvas.getContext('2d');
+            const scale = Math.min(canvas.width / origW, canvas.height / origH);
+            const w = origW * scale, h = origH * scale;
+            ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+        }
+
+        function drawGrayscale(canvas, gray, w, h) {
+            const ctx = canvas.getContext('2d');
+            const scale = Math.min(canvas.width / w, canvas.height / h);
+            const dW = Math.floor(w * scale), dH = Math.floor(h * scale);
+            const imgData = ctx.createImageData(dW, dH);
+            for (let y = 0; y < dH; y++) {
+                for (let x = 0; x < dW; x++) {
+                    const srcX = Math.floor(x / scale), srcY = Math.floor(y / scale);
+                    const v = gray[srcY * w + srcX];
+                    const idx = (y * dW + x) * 4;
+                    imgData.data[idx] = v;
+                    imgData.data[idx + 1] = v;
+                    imgData.data[idx + 2] = v;
+                    imgData.data[idx + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        function drawMagnitude(canvas, gx, gy, w, h) {
+            const ctx = canvas.getContext('2d');
+            const scale = Math.min(canvas.width / w, canvas.height / h);
+            const dW = Math.floor(w * scale), dH = Math.floor(h * scale);
+            const imgData = ctx.createImageData(dW, dH);
+            for (let y = 0; y < dH; y++) {
+                for (let x = 0; x < dW; x++) {
+                    const srcX = Math.min(w - 1, x / scale), srcY = Math.min(h - 1, y / scale);
+                    const idx = Math.floor(srcY) * w + Math.floor(srcX);
+                    const mag = Math.min(255, Math.sqrt(gx[idx] * gx[idx] + gy[idx] * gy[idx]));
+                    const i = (y * dW + x) * 4;
+                    imgData.data[i] = mag;
+                    imgData.data[i + 1] = mag;
+                    imgData.data[i + 2] = mag;
+                    imgData.data[i + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        function drawEdges(canvas, edges, w, h) {
+            const ctx = canvas.getContext('2d');
+            const scale = Math.min(canvas.width / w, canvas.height / h);
+            const dW = Math.floor(w * scale), dH = Math.floor(h * scale);
+            const imgData = ctx.createImageData(dW, dH);
+            for (let y = 0; y < dH; y++) {
+                for (let x = 0; x < dW; x++) {
+                    const srcX = Math.min(w - 1, x / scale), srcY = Math.min(h - 1, y / scale);
+                    const v = edges[Math.floor(srcY) * w + Math.floor(srcX)];
+                    const i = (y * dW + x) * 4;
+                    imgData.data[i] = v;
+                    imgData.data[i + 1] = v;
+                    imgData.data[i + 2] = v;
+                    imgData.data[i + 3] = 255;
+                }
+            }
+            ctx.putImageData(imgData, 0, 0);
+        }
+
+        // Harris corner detection
+        function harrisCornerDetection(gray, w, h, k, thresholdFactor) {
+            const { gx, gy } = sobelGradient(gray, w, h);
+
+            // Compute components of structure tensor
+            const Ixx = new Float32Array(w * h);
+            const Iyy = new Float32Array(w * h);
+            const Ixy = new Float32Array(w * h);
+
+            for (let i = 0; i < w * h; i++) {
+                Ixx[i] = gx[i] * gx[i];
+                Iyy[i] = gy[i] * gy[i];
+                Ixy[i] = gx[i] * gy[i];
+            }
+
+            // Smooth the components
+            const sigma = 1.5;
+            const smoothIxx = gaussianBlurFloat(Ixx, w, h, sigma);
+            const smoothIyy = gaussianBlurFloat(Iyy, w, h, sigma);
+            const smoothIxy = gaussianBlurFloat(Ixy, w, h, sigma);
+
+            // Compute corner response
+            const response = new Float32Array(w * h);
+            let maxResponse = 0;
+
+            for (let i = 0; i < w * h; i++) {
+                const det = smoothIxx[i] * smoothIyy[i] - smoothIxy[i] * smoothIxy[i];
+                const trace = smoothIxx[i] + smoothIyy[i];
+                response[i] = det - k * trace * trace;
+                if (response[i] > maxResponse) maxResponse = response[i];
+            }
+
+            // Find corners
+            const corners = [];
+            const threshold = maxResponse * thresholdFactor;
+            const windowSize = 5;
+            const half = Math.floor(windowSize / 2);
+
+            for (let y = half; y < h - half; y++) {
+                for (let x = half; x < w - half; x++) {
+                    const idx = y * w + x;
+                    if (response[idx] > threshold) {
+                        // Check if it's a local maximum
+                        let isMax = true;
+                        for (let wy = -half; wy <= half && isMax; wy++) {
+                            for (let wx = -half; wx <= half && isMax; wx++) {
+                                if (wx !== 0 || wy !== 0) {
+                                    if (response[idx] <= response[(y + wy) * w + (x + wx)]) {
+                                        isMax = false;
+                                    }
+                                }
+                            }
+                        }
+                        if (isMax) {
+                            corners.push({ x, y, response: response[idx], strength: response[idx] / maxResponse });
+                        }
+                    }
+                }
+            }
+
+            return corners.sort((a, b) => b.response - a.response);
+        }
+
+        function gaussianBlurFloat(data, w, h, sigma) {
+            const kernel = createGaussianKernel(sigma);
+            const kSize = kernel.length;
+            const kHalf = Math.floor(kSize / 2);
+            const result = new Float32Array(w * h);
+
+            const temp = new Float32Array(w * h);
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let sum = 0;
+                    for (let k = -kHalf; k <= kHalf; k++) {
+                        const px = Math.min(w - 1, Math.max(0, x + k));
+                        sum += data[y * w + px] * kernel[k + kHalf];
+                    }
+                    temp[y * w + x] = sum;
+                }
+            }
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    let sum = 0;
+                    for (let k = -kHalf; k <= kHalf; k++) {
+                        const py = Math.min(h - 1, Math.max(0, y + k));
+                        sum += temp[py * w + x] * kernel[k + kHalf];
+                    }
+                    result[y * w + x] = sum;
+                }
+            }
+            return result;
+        }
+
+        // Simplified SIFT-like detection (DoG-based)
+        function siftLikeDetection(gray, w, h, octaves, contrastThreshold) {
+            const corners = [];
+            const sigma = 1.6;
+            const k = Math.pow(2, 1/3);
+
+            for (let oct = 0; oct < octaves; oct++) {
+                const scale = Math.pow(2, oct);
+                const octW = Math.floor(w / scale);
+                const octH = Math.floor(h / scale);
+
+                // Build Gaussian pyramid
+                const levels = [];
+                let current = gray;
+                for (let l = 0; l < 5; l++) {
+                    const sigmaL = sigma * Math.pow(k, l);
+                    const blur = gaussianBlur(current, w, h, sigmaL);
+                    // Sample
+                    const sampled = sampleImage(blur, w, h, octW, octH);
+                    levels.push(sampled);
+                    current = sampled;
+                }
+
+                // Compute DoG
+                for (let l = 1; l < levels.length - 1; l++) {
+                    const dog = new Float32Array(octW * octH);
+                    for (let i = 0; i < octW * octH; i++) {
+                        dog[i] = Math.abs(levels[l][i] - levels[l-1][i]);
+                    }
+
+                    // Find extrema
+                    const threshold = contrastThreshold * 255;
+                    for (let y = 1; y < octH - 1; y++) {
+                        for (let x = 1; x < octW - 1; x++) {
+                            const idx = y * octW + x;
+                            const val = dog[idx];
+                            if (val < threshold) continue;
+
+                            let isMax = true, isMin = true;
+                            for (let dy = -1; dy <= 1 && (isMax || isMin); dy++) {
+                                for (let dx = -1; dx <= 1 && (isMax || isMin); dx++) {
+                                    const nIdx = (y + dy) * octW + (x + dx);
+                                    if (dog[nIdx] >= val) isMax = false;
+                                    if (dog[nIdx] <= val) isMin = false;
+                                }
+                            }
+
+                            if (isMax || isMin) {
+                                corners.push({
+                                    x: x * scale,
+                                    y: y * scale,
+                                    scale: scale * sigma * Math.pow(k, l),
+                                    strength: val / 255
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+            return corners;
+        }
+
+        function sampleImage(img, srcW, srcH, dstW, dstH) {
+            const result = new Uint8Array(dstW * dstH);
+            const xRatio = srcW / dstW, yRatio = srcH / dstH;
+            for (let y = 0; y < dstH; y++) {
+                for (let x = 0; x < dstW; x++) {
+                    const srcX = Math.floor(x * xRatio), srcY = Math.floor(y * yRatio);
+                    result[y * dstW + x] = img[srcY * srcW + srcX];
+                }
+            }
+            return result;
+        }
+
+        // Run feature detection
+        function runFeatureDetection() {
+            if (!currentImage) {
+                alert('请先上传图像');
+                return;
+            }
+
+            const canvas = document.getElementById('mainCanvas');
+            if (!canvas) return;
+
+            const w = canvasData.origW;
+            const h = canvasData.origH;
+
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w;
+            tempCanvas.height = h;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.drawImage(currentImage, 0, 0);
+            const imgData = tempCtx.getImageData(0, 0, w, h);
+            const gray = toGrayscale(imgData);
+
+            let corners;
+            if (selectedAlgo === 'harris') {
+                const k = document.getElementById('harrisK').value / 100;
+                const thresh = document.getElementById('harrisThresh').value / 1000;
+                corners = harrisCornerDetection(gray, w, h, k, thresh);
+            } else {
+                const octaves = parseInt(document.getElementById('siftOctaves').value);
+                const contrast = document.getElementById('siftContrast').value / 100;
+                corners = siftLikeDetection(gray, w, h, octaves, contrast);
+            }
+
+            // Display result
+            const container = document.getElementById('canvasContainer');
+            container.className = 'canvas-container double';
+
+            const displayW = 450, displayH = 350;
+
+            container.innerHTML = `
+                <div class="canvas-wrapper">
+                    <h4>原图</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>${selectedAlgo === 'harris' ? 'Harris' : 'SIFT'} 特征点 (${corners.length}个)</h4>
+                    <canvas width="${displayW}" height="${displayH}"></canvas>
+                </div>
+            `;
+
+            const canvases = container.querySelectorAll('canvas');
+            drawScaledImage(canvases[0], currentImage, w, h);
+
+            // Draw features on second canvas
+            const ctx = canvases[1].getContext('2d');
+            const scale = Math.min(displayW / w, displayH / h);
+            const dW = w * scale, dH = h * scale;
+            ctx.drawImage(currentImage, (displayW - dW) / 2, (displayH - dH) / 2, dW, dH);
+
+            // Draw circles for corners
+            const colors = selectedAlgo === 'harris'
+                ? ['#e94560', '#ff6b6b', '#ffd93d']
+                : ['#4ade80', '#22d3ee', '#a78bfa'];
+
+            corners.forEach((corner, i) => {
+                const cx = corner.x * scale + (displayW - dW) / 2;
+                const cy = corner.y * scale + (displayH - dH) / 2;
+                const radius = selectedAlgo === 'harris'
+                    ? 5 + corner.strength * 15
+                    : corner.scale * scale / 2;
+
+                ctx.beginPath();
+                ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+                ctx.strokeStyle = colors[i % colors.length];
+                ctx.lineWidth = 2;
+                ctx.stroke();
+
+                // Inner dot
+                ctx.beginPath();
+                ctx.arc(cx, cy, 2, 0, Math.PI * 2);
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+            });
+        }
+
+        // Image matching functions
+        function runMatchingStep() {
+            if (!canvasData.matching1 || !canvasData.matching2) {
+                alert('请上传两幅图像');
+                return;
+            }
+
+            matchingState.step++;
+            updateMatchingSteps();
+
+            if (matchingState.step === 1) {
+                // Feature detection
+                const w1 = canvasData.matching1OrigW, h1 = canvasData.matching1OrigH;
+                const w2 = canvasData.matching2OrigW, h2 = canvasData.matching2OrigH;
+
+                const tempCanvas1 = document.createElement('canvas');
+                tempCanvas1.width = w1; tempCanvas1.height = h1;
+                const ctx1 = tempCanvas1.getContext('2d');
+                ctx1.drawImage(canvasData.matching1, 0, 0);
+                const gray1 = toGrayscale(ctx1.getImageData(0, 0, w1, h1));
+
+                const tempCanvas2 = document.createElement('canvas');
+                tempCanvas2.width = w2; tempCanvas2.height = h2;
+                const ctx2 = tempCanvas2.getContext('2d');
+                ctx2.drawImage(canvasData.matching2, 0, 0);
+                const gray2 = toGrayscale(ctx2.getImageData(0, 0, w2, h2));
+
+                const k = 0.05, thresh = 0.01;
+                matchingState.corners1 = harrisCornerDetection(gray1, w1, h1, k, thresh);
+                matchingState.corners2 = harrisCornerDetection(gray2, w2, h2, k, thresh);
+
+                drawMatchingFeatures();
+            } else if (matchingState.step === 2) {
+                // Feature description (simplified - just compute simple descriptors)
+                matchingState.descs1 = computeSimpleDescriptors(matchingState.corners1, canvasData.matching1, canvasData.matching1OrigW, canvasData.matching1OrigH);
+                matchingState.descs2 = computeSimpleDescriptors(matchingState.corners2, canvasData.matching2, canvasData.matching2OrigW, canvasData.matching2OrigH);
+                drawMatchingDescriptors();
+            } else if (matchingState.step === 3) {
+                // Initial matching
+                matchingState.matches = matchDescriptors(matchingState.descs1, matchingState.descs2);
+                drawInitialMatches();
+            } else if (matchingState.step === 4) {
+                // RANSAC
+                const iter = parseInt(document.getElementById('ransacIter').value);
+                const thresh = document.getElementById('ransacThresh').value / 10;
+                matchingState.inliers = ransacFilter(matchingState.matches, matchingState.corners1, matchingState.corners2, iter, thresh);
+                drawRANSAC();
+            } else if (matchingState.step === 5) {
+                // Apply transformation
+                drawFinalAlignment();
+            }
+        }
+
+        function computeSimpleDescriptors(corners, img, w, h) {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = w; tempCanvas.height = h;
+            const ctx = tempCanvas.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const gray = toGrayscale(ctx.getImageData(0, 0, w, h));
+
+            return corners.map(corner => {
+                const patchSize = 8;
+                const desc = new Float32Array(64);
+                let mean = 0;
+                for (let py = 0; py < patchSize; py++) {
+                    for (let px = 0; px < patchSize; px++) {
+                        const x = Math.min(w - 1, Math.max(0, corner.x - patchSize/2 + px));
+                        const y = Math.min(h - 1, Math.max(0, corner.y - patchSize/2 + py));
+                        const value = gray[y * w + x] / 255;
+                        desc[py * patchSize + px] = value;
+                        mean += value;
+                    }
+                }
+                mean /= desc.length;
+                let norm = 0;
+                for (let i = 0; i < desc.length; i++) {
+                    desc[i] -= mean;
+                    norm += desc[i] * desc[i];
+                }
+                norm = Math.sqrt(norm) || 1;
+                for (let i = 0; i < desc.length; i++) {
+                    desc[i] /= norm;
+                }
+                return desc;
+            });
+        }
+
+        function matchDescriptors(descs1, descs2) {
+            const findBest = (queryDescs, trainDescs) => {
+                const best = [];
+                for (let i = 0; i < queryDescs.length; i++) {
+                let bestDist = Infinity, secondDist = Infinity;
+                let bestIdx = -1;
+
+                    for (let j = 0; j < trainDescs.length; j++) {
+                    let dist = 0;
+                    for (let k = 0; k < 64; k++) {
+                            dist += (queryDescs[i][k] - trainDescs[j][k]) ** 2;
+                    }
+                    if (dist < bestDist) {
+                        secondDist = bestDist;
+                        bestDist = dist;
+                        bestIdx = j;
+                    } else if (dist < secondDist) {
+                        secondDist = dist;
+                    }
+                }
+
+                    best.push({ idx: bestIdx, dist: bestDist, ratio: bestDist / (secondDist || Infinity) });
+                }
+                return best;
+            };
+
+            const forward = findBest(descs1, descs2);
+            const backward = findBest(descs2, descs1);
+            const matches = [];
+
+            for (let i = 0; i < forward.length; i++) {
+                const candidate = forward[i];
+                if (candidate.idx < 0 || candidate.ratio >= 0.75) continue;
+                if (backward[candidate.idx]?.idx !== i) continue;
+                matches.push({ idx1: i, idx2: candidate.idx, dist: candidate.dist });
+            }
+
+            return matches.sort((a, b) => a.dist - b.dist).slice(0, 120);
+        }
+
+        function ransacFilter(matches, corners1, corners2, iterations, threshold) {
+            let bestInliers = [];
+
+            for (let iter = 0; iter < iterations; iter++) {
+                if (matches.length < 4) break;
+
+                // Random sample of 4 matches
+                const indices = [];
+                while (indices.length < 4) {
+                    const idx = Math.floor(Math.random() * matches.length);
+                    if (!indices.includes(idx)) indices.push(idx);
+                }
+
+                // Compute homography: H satisfies corners1 = H @ corners2
+                const src = indices.map(i => [corners2[matches[i].idx2].x, corners2[matches[i].idx2].y]);
+                const dst = indices.map(i => [corners1[matches[i].idx1].x, corners1[matches[i].idx1].y]);
+
+                const H = computeHomography(src, dst);
+                if (!H) continue;
+
+                // Count inliers: verify corners1 = H @ corners2
+                const inliers = [];
+                for (const match of matches) {
+                    const pt1 = [corners1[match.idx1].x, corners1[match.idx1].y];
+                    const pt2 = [corners2[match.idx2].x, corners2[match.idx2].y];
+                    const projected = applyHomography(H, pt2);
+                    const dist = Math.sqrt((projected[0] - pt1[0])**2 + (projected[1] - pt1[1])**2);
+                    if (dist < threshold) {
+                        inliers.push(match);
+                    }
+                }
+
+                if (inliers.length > bestInliers.length) {
+                    bestInliers = inliers;
+                    matchingState.bestH = H;
+                }
+            }
+
+            return bestInliers;
+        }
+
+        function computeHomography(src, dst) {
+            // Build the 8x8 matrix for homography computation
+            const A = [];
+            for (let i = 0; i < 4; i++) {
+                const [sx, sy] = src[i];
+                const [dx, dy] = dst[i];
+                A.push([sx, sy, 1, 0, 0, 0, -dx*sx, -dx*sy]);
+                A.push([0, 0, 0, sx, sy, 1, -dy*sx, -dy*sy]);
+            }
+
+            // Solve using simplified Gaussian elimination
+            const h = solveHomography(A, dst.flat());
+            if (!h) return null;
+
+            return [[h[0], h[1], h[2]], [h[3], h[4], h[5]], [h[6], h[7], 1]];
+        }
+
+        function solveHomography(A, b) {
+            // Augment and solve
+            const n = 8;
+            const aug = A.map(row => [...row]);
+            for (let i = 0; i < n; i++) aug[i].push(b[i]);
+
+            // Gaussian elimination with partial pivoting
+            for (let col = 0; col < n; col++) {
+                let maxRow = col;
+                for (let row = col + 1; row < n; row++) {
+                    if (Math.abs(aug[row][col]) > Math.abs(aug[maxRow][col])) maxRow = row;
+                }
+                [aug[col], aug[maxRow]] = [aug[maxRow], aug[col]];
+
+                if (Math.abs(aug[col][col]) < 1e-10) return null;
+
+                for (let row = col + 1; row < n; row++) {
+                    const factor = aug[row][col] / aug[col][col];
+                    for (let j = col; j <= n; j++) {
+                        aug[row][j] -= factor * aug[col][j];
+                    }
+                }
+            }
+
+            // Back substitution
+            const x = new Array(n);
+            for (let i = n - 1; i >= 0; i--) {
+                x[i] = aug[i][n];
+                for (let j = i + 1; j < n; j++) {
+                    x[i] -= aug[i][j] * x[j];
+                }
+                x[i] /= aug[i][i];
+            }
+            return x;
+        }
+
+        function applyHomography(H, pt) {
+            const [x, y] = pt;
+            const w = H[2][0] * x + H[2][1] * y + H[2][2];
+            return [
+                (H[0][0] * x + H[0][1] * y + H[0][2]) / w,
+                (H[1][0] * x + H[1][1] * y + H[1][2]) / w
+            ];
+        }
+
+        function computeHomographyRANSAC(matches, corners1, corners2, iterations = 500, threshold = 5) {
+            let bestH = null;
+            let bestInlierCount = 0;
+
+            for (let iter = 0; iter < iterations; iter++) {
+                if (matches.length < 4) break;
+                const sampleIndices = [];
+                while (sampleIndices.length < 4) {
+                    const idx = Math.floor(Math.random() * matches.length);
+                    if (!sampleIndices.includes(idx)) sampleIndices.push(idx);
+                }
+
+                const src = sampleIndices.map(i => [
+                    corners2[matches[i].idx2].x,
+                    corners2[matches[i].idx2].y
+                ]);
+                const dst = sampleIndices.map(i => [
+                    corners1[matches[i].idx1].x,
+                    corners1[matches[i].idx1].y
+                ]);
+
+                const H = computeHomography(src, dst);
+                if (!H) continue;
+
+                let inliers = 0;
+                for (const match of matches) {
+                    const projected = applyHomography(H, [
+                        corners2[match.idx2].x,
+                        corners2[match.idx2].y
+                    ]);
+                    const target = [
+                        corners1[match.idx1].x,
+                        corners1[match.idx1].y
+                    ];
+                    const dx = projected[0] - target[0];
+                    const dy = projected[1] - target[1];
+                    if (Math.hypot(dx, dy) < threshold) {
+                        inliers += 1;
+                    }
+                }
+
+                if (inliers > bestInlierCount) {
+                    bestInlierCount = inliers;
+                    bestH = H;
+                }
+            }
+
+            return bestH;
+        }
+
+        function updateMatchingSteps() {
+            document.querySelectorAll('.step-dot').forEach((dot, i) => {
+                dot.classList.remove('active', 'completed');
+                if (i < matchingState.step) dot.classList.add('completed');
+                if (i === matchingState.step) dot.classList.add('active');
+            });
+        }
+
+        function drawMatchingFeatures() {
+            const canvas1 = document.getElementById('canvas1');
+            const canvas2 = document.getElementById('canvas2');
+            if (!canvas1 || !canvas2) return;
+
+            const ctx1 = canvas1.getContext('2d');
+            const ctx2 = canvas2.getContext('2d');
+
+            ctx1.drawImage(canvasData.matching1, (canvas1.width - canvasData.matching1W) / 2,
+                (canvas1.height - canvasData.matching1H) / 2, canvasData.matching1W, canvasData.matching1H);
+            ctx2.drawImage(canvasData.matching2, (canvas2.width - canvasData.matching2W) / 2,
+                (canvas2.height - canvasData.matching2H) / 2, canvasData.matching2W, canvasData.matching2H);
+
+            const scale1 = canvasData.matching1W / canvasData.matching1OrigW;
+            const scale2 = canvasData.matching2W / canvasData.matching2OrigW;
+            const offsetX1 = (canvas1.width - canvasData.matching1W) / 2;
+            const offsetY1 = (canvas1.height - canvasData.matching1H) / 2;
+            const offsetX2 = (canvas2.width - canvasData.matching2W) / 2;
+            const offsetY2 = (canvas2.height - canvasData.matching2H) / 2;
+
+            const colors = ['#e94560', '#4ade80', '#22d3ee', '#ffd93d', '#a78bfa'];
+            matchingState.corners1.slice(0, 50).forEach((c, i) => {
+                ctx1.beginPath();
+                ctx1.arc(offsetX1 + c.x * scale1, offsetY1 + c.y * scale1, 4, 0, Math.PI * 2);
+                ctx1.strokeStyle = colors[i % colors.length];
+                ctx1.stroke();
+            });
+            matchingState.corners2.slice(0, 50).forEach((c, i) => {
+                ctx2.beginPath();
+                ctx2.arc(offsetX2 + c.x * scale2, offsetY2 + c.y * scale2, 4, 0, Math.PI * 2);
+                ctx2.strokeStyle = colors[i % colors.length];
+                ctx2.stroke();
+            });
+
+            matchingState.currentCanvas1 = canvas1;
+            matchingState.currentCanvas2 = canvas2;
+        }
+
+        function drawMatchingDescriptors() {
+            // Show descriptor visualization
+            alert('特征描述已计算完成。点击下一步进行匹配。');
+        }
+
+        function drawInitialMatches() {
+            const w1 = canvasData.matching1OrigW;
+            const h1 = canvasData.matching1OrigH;
+            const w2 = canvasData.matching2OrigW;
+            const h2 = canvasData.matching2OrigH;
+            if (!canvasData.matching1 || !canvasData.matching2) return;
+
+            const combinedCanvas = document.createElement('canvas');
+            combinedCanvas.width = w1 + w2 + 50;
+            combinedCanvas.height = Math.max(h1, h2);
+            const combinedCtx = combinedCanvas.getContext('2d');
+
+            combinedCtx.drawImage(canvasData.matching1, 0, 0, w1, h1);
+            combinedCtx.drawImage(canvasData.matching2, w1 + 50, 0, w2, h2);
+
+            const displayMatches = matchingState.matches.slice(0, 20);
+            combinedCtx.strokeStyle = '#ffd93d';
+            combinedCtx.lineWidth = 1;
+
+            displayMatches.forEach(match => {
+                const c1 = matchingState.corners1[match.idx1];
+                const c2 = matchingState.corners2[match.idx2];
+
+                combinedCtx.beginPath();
+                combinedCtx.moveTo(c1.x, c1.y);
+                combinedCtx.lineTo(w1 + 50 + c2.x, c2.y);
+                combinedCtx.stroke();
+            });
+
+            const container = document.getElementById('canvasContainer');
+            container.innerHTML = '';
+            container.className = 'canvas-container single';
+            container.innerHTML = `
+                <div class="canvas-wrapper">
+                    <h4>初始匹配 (${displayMatches.length}个匹配)</h4>
+                    <canvas width="${Math.min(1200, combinedCanvas.width)}" height="${combinedCanvas.height}"></canvas>
+                </div>
+            `;
+
+            const displayCanvas = container.querySelector('canvas');
+            const displayCtx = displayCanvas.getContext('2d');
+            const dispScale = Math.min(displayCanvas.width / combinedCanvas.width, displayCanvas.height / combinedCanvas.height);
+            displayCtx.drawImage(combinedCanvas, 0, 0, combinedCanvas.width * dispScale, combinedCanvas.height * dispScale);
+
+            matchingState.combinedCanvas = combinedCanvas;
+        }
+
+        function drawRANSAC() {
+            const container = document.getElementById('canvasContainer');
+            if (!canvasData.matching1 || !canvasData.matching2) return;
+
+            const w1 = canvasData.matching1OrigW;
+            const h1 = canvasData.matching1OrigH;
+            const w2 = canvasData.matching2OrigW;
+            const h2 = canvasData.matching2OrigH;
+
+            const combinedCanvas = document.createElement('canvas');
+            combinedCanvas.width = w1 + w2 + 50;
+            combinedCanvas.height = Math.max(h1, h2);
+            const combinedCtx = combinedCanvas.getContext('2d');
+
+            combinedCtx.drawImage(canvasData.matching1, 0, 0, w1, h1);
+            combinedCtx.drawImage(canvasData.matching2, w1 + 50, 0, w2, h2);
+
+            const outlierMatches = matchingState.matches.filter(m => !matchingState.inliers.includes(m));
+            combinedCtx.strokeStyle = 'rgba(233, 69, 96, 0.12)';
+            combinedCtx.lineWidth = 1;
+            outlierMatches.slice(0, 80).forEach(match => {
+                const c1 = matchingState.corners1[match.idx1];
+                const c2 = matchingState.corners2[match.idx2];
+                combinedCtx.beginPath();
+                combinedCtx.moveTo(c1.x, c1.y);
+                combinedCtx.lineTo(w1 + 50 + c2.x, c2.y);
+                combinedCtx.stroke();
+            });
+
+            combinedCtx.strokeStyle = '#4ade80';
+            combinedCtx.lineWidth = 2;
+            matchingState.inliers.forEach(match => {
+                const c1 = matchingState.corners1[match.idx1];
+                const c2 = matchingState.corners2[match.idx2];
+                combinedCtx.beginPath();
+                combinedCtx.moveTo(c1.x, c1.y);
+                combinedCtx.lineTo(w1 + 50 + c2.x, c2.y);
+                combinedCtx.stroke();
+            });
+
+            container.innerHTML = '';
+            container.className = 'canvas-container single';
+            container.innerHTML = `
+                <div class="canvas-wrapper">
+                    <h4>RANSAC 内点匹配 (${matchingState.inliers.length}个保留, ${outlierMatches.length}个剔除)</h4>
+                    <canvas width="${Math.min(1200, combinedCanvas.width)}" height="${combinedCanvas.height}"></canvas>
+                </div>
+            `;
+
+            const displayCanvas = container.querySelector('canvas');
+            const displayCtx = displayCanvas.getContext('2d');
+            const dispScale = Math.min(displayCanvas.width / combinedCanvas.width, displayCanvas.height / combinedCanvas.height);
+            displayCtx.drawImage(combinedCanvas, 0, 0, combinedCanvas.width * dispScale, combinedCanvas.height * dispScale);
+        }
+
+        function drawFinalAlignment() {
+            if (!matchingState.bestH) {
+                alert('请先运行RANSAC');
+                return;
+            }
+
+            const container = document.getElementById('canvasContainer');
+            container.className = 'canvas-container double';
+
+            const w1 = canvasData.matching1OrigW, h1 = canvasData.matching1OrigH;
+            const w2 = canvasData.matching2OrigW, h2 = canvasData.matching2OrigH;
+
+            // Create temp canvases for source images
+            const tempCanvas1 = document.createElement('canvas');
+            tempCanvas1.width = w1; tempCanvas1.height = h1;
+            const tctx1 = tempCanvas1.getContext('2d');
+            tctx1.drawImage(canvasData.matching1, 0, 0);
+            const img1Data = tctx1.getImageData(0, 0, w1, h1);
+
+            const tempCanvas2 = document.createElement('canvas');
+            tempCanvas2.width = w2; tempCanvas2.height = h2;
+            const tctx2 = tempCanvas2.getContext('2d');
+            tctx2.drawImage(canvasData.matching2, 0, 0);
+            const img2Data = tctx2.getImageData(0, 0, w2, h2);
+
+            // H satisfies: img1 = H @ img2, so we need H_inv to warp img2 to img1 coords
+            const H = matchingState.bestH;
+            const H_inv = invertMatrix3x3(H);
+
+            // Output canvas size
+            const outW = w1 * 1.5, outH = h1 * 1.5;
+            const warpedCanvas = document.createElement('canvas');
+            warpedCanvas.width = outW;
+            warpedCanvas.height = outH;
+            const warpedCtx = warpedCanvas.getContext('2d');
+
+            // Fill with black
+            warpedCtx.fillStyle = '#000';
+            warpedCtx.fillRect(0, 0, outW, outH);
+
+            // Draw img1 first
+            warpedCtx.drawImage(tempCanvas1, 0, 0);
+
+            // Get warped pixel data
+            const warpedImgData = warpedCtx.getImageData(0, 0, outW, outH);
+            const warpedPixels = warpedImgData.data;
+
+            // Warp img2 onto output using inverse mapping
+            // For each output pixel (in img1 coordinate system), find source in img2
+            for (let y = 0; y < outH; y++) {
+                for (let x = 0; x < outW; x++) {
+                    // Map output coords to img1 coords (offset by 0,0 since img1 starts at origin)
+                    // Then use H_inv to find where this point would be in img2
+                    const srcX = H_inv[0][0] * x + H_inv[0][1] * y + H_inv[0][2];
+                    const srcY = H_inv[1][0] * x + H_inv[1][1] * y + H_inv[1][2];
+                    const srcW = H_inv[2][0] * x + H_inv[2][1] * y + H_inv[2][2];
+                    const sx = srcX / srcW, sy = srcY / srcW;
+
+                    if (sx >= 0 && sx < w2 - 1 && sy >= 0 && sy < h2 - 1) {
+                        // Bilinear interpolation
+                        const x0 = Math.floor(sx), y0 = Math.floor(sy);
+                        const fx = sx - x0, fy = sy - y0;
+
+                        const getPixel = (px, py) => {
+                            px = Math.min(w2 - 1, Math.max(0, px));
+                            py = Math.min(h2 - 1, Math.max(0, py));
+                            const i = (py * w2 + px) * 4;
+                            return [img2Data.data[i], img2Data.data[i+1], img2Data.data[i+2]];
+                        };
+
+                        const p00 = getPixel(x0, y0);
+                        const p01 = getPixel(x0 + 1, y0);
+                        const p10 = getPixel(x0, y0 + 1);
+                        const p11 = getPixel(x0 + 1, y0 + 1);
+
+                        const r = p00[0] * (1-fx) * (1-fy) + p01[0] * fx * (1-fy) + p10[0] * (1-fx) * fy + p11[0] * fx * fy;
+                        const g = p00[1] * (1-fx) * (1-fy) + p01[1] * fx * (1-fy) + p10[1] * (1-fx) * fy + p11[1] * fx * fy;
+                        const b = p00[2] * (1-fx) * (1-fy) + p01[2] * fx * (1-fy) + p10[2] * (1-fx) * fy + p11[2] * fx * fy;
+
+                        // Simple blending (overwrite where img2 covers)
+                        if (x < w1 && y < h1) {
+                            // Blend with img1 (simple average in overlap)
+                            const idx1 = (y * w1 + x) * 4;
+                            const alpha = 0.7;
+                            warpedPixels[idx1] = warpedPixels[idx1] * (1-alpha) + r * alpha;
+                            warpedPixels[idx1+1] = warpedPixels[idx1+1] * (1-alpha) + g * alpha;
+                            warpedPixels[idx1+2] = warpedPixels[idx1+2] * (1-alpha) + b * alpha;
+                        } else {
+                            // Outside img1, just write img2
+                            const idx = (y * outW + x) * 4;
+                            warpedPixels[idx] = r;
+                            warpedPixels[idx+1] = g;
+                            warpedPixels[idx+2] = b;
+                        }
+                    }
+                }
+            }
+
+            warpedCtx.putImageData(warpedImgData, 0, 0);
+
+            container.innerHTML = `
+                <div class="canvas-wrapper">
+                    <h4>图像 1 (参考)</h4>
+                    <canvas width="400" height="300"></canvas>
+                </div>
+                <div class="canvas-wrapper">
+                    <h4>对齐融合结果</h4>
+                    <canvas width="500" height="375"></canvas>
+                </div>
+            `;
+
+            const canvases = container.querySelectorAll('canvas');
+            const ctx = canvases[0].getContext('2d');
+            ctx.drawImage(canvasData.matching1, 0, 0, canvases[0].width, canvases[0].height);
+
+            const finalCtx = canvases[1].getContext('2d');
+            finalCtx.drawImage(warpedCanvas, 0, 0, canvases[1].width, canvases[1].height);
+        }
+
+        function computeFullMatchingState() {
+            if (!canvasData.matching1 || !canvasData.matching2) {
+                alert('请上传两幅图像');
+                return false;
+            }
+
+            const w1 = canvasData.matching1OrigW, h1 = canvasData.matching1OrigH;
+            const w2 = canvasData.matching2OrigW, h2 = canvasData.matching2OrigH;
+
+            const tempCanvas1 = document.createElement('canvas');
+            tempCanvas1.width = w1; tempCanvas1.height = h1;
+            const ctx1 = tempCanvas1.getContext('2d');
+            ctx1.drawImage(canvasData.matching1, 0, 0);
+            const gray1 = toGrayscale(ctx1.getImageData(0, 0, w1, h1));
+
+            const tempCanvas2 = document.createElement('canvas');
+            tempCanvas2.width = w2; tempCanvas2.height = h2;
+            const ctx2 = tempCanvas2.getContext('2d');
+            ctx2.drawImage(canvasData.matching2, 0, 0);
+            const gray2 = toGrayscale(ctx2.getImageData(0, 0, w2, h2));
+
+            matchingState.corners1 = harrisCornerDetection(gray1, w1, h1, 0.05, 0.01).slice(0, 160);
+            matchingState.corners2 = harrisCornerDetection(gray2, w2, h2, 0.05, 0.01).slice(0, 160);
+            matchingState.descs1 = computeSimpleDescriptors(matchingState.corners1, canvasData.matching1, w1, h1);
+            matchingState.descs2 = computeSimpleDescriptors(matchingState.corners2, canvasData.matching2, w2, h2);
+            matchingState.matches = matchDescriptors(matchingState.descs1, matchingState.descs2);
+
+            const iter = parseInt(document.getElementById('ransacIter').value);
+            const thresh = document.getElementById('ransacThresh').value / 10;
+            matchingState.bestH = null;
+            matchingState.inliers = ransacFilter(matchingState.matches, matchingState.corners1, matchingState.corners2, iter, thresh);
+
+            matchingState.step = 4;
+            updateMatchingSteps();
+            return true;
+        }
+
+        function runFullMatching() {
+            if (!computeFullMatchingState()) return;
+            if (matchingState.inliers.length < 4 || !matchingState.bestH) {
+                alert('有效匹配点不足，请换用重叠更明显的图像或调大距离阈值');
+                drawRANSAC();
+                return;
+            }
+            updateMatchingSteps();
+            drawRANSAC();
+        }
+
+        function resetMatching() {
+            matchingState.step = 0;
+            updateMatchingSteps();
+            if (canvasData.matching1 && canvasData.matching2) {
+                displayImage(canvasData.matching1, 'matching1');
+                displayImage(canvasData.matching2, 'matching2');
+            }
+        }
+
+        // Panorama functions
+        function handlePanoramaFiles(files) {
+            const list = document.getElementById('panoramaImageList');
+            list.innerHTML = '';
+            const selectedFiles = Array.from(files).slice(0, 5);
+            currentImages = new Array(selectedFiles.length);
+
+            selectedFiles.forEach((file, i) => {
+                const thumb = document.createElement('img');
+                thumb.className = 'image-thumb';
+                thumb.title = `图像 ${i + 1}`;
+                list.appendChild(thumb);
+
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        currentImages[i] = img;
+                        thumb.src = e.target.result;
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function runPanorama() {
+            const orderedImages = currentImages.filter(Boolean);
+            if (orderedImages.length !== currentImages.length) {
+                alert('图像仍在加载，请稍后再试');
+                return;
+            }
+            if (orderedImages.length < 2) {
+                alert('请上传至少2幅图像');
+                return;
+            }
+
+            const container = document.getElementById('canvasContainer');
+            container.className = 'canvas-container single';
+            container.innerHTML = '<div class="loading">正在拼接...</div>';
+
+            // Use setTimeout to allow UI update
+            setTimeout(() => {
+                try {
+                    const result = stitchPanorama(orderedImages, selectedBlend);
+
+                    container.innerHTML = `
+                        <div class="canvas-wrapper">
+                            <h4>全景拼接结果 (${
+                                selectedBlend === 'none' ? '直接拼接' :
+                                selectedBlend === 'linear' ? '线性拼接' :
+                                selectedBlend === 'feather' ? '羽化融合' : '金字塔融合'
+                            })</h4>
+                            <canvas></canvas>
+                        </div>
+                    `;
+
+                    const canvas = container.querySelector('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = result.width;
+                    canvas.height = result.height;
+                    ctx.drawImage(result, 0, 0);
+                } catch (err) {
+                    container.innerHTML = '<div class="canvas-wrapper"><h4>拼接失败: ' + err.message + '</h4></div>';
+                }
+            }, 100);
+        }
+
+        function stitchPanorama(images, blendMode) {
+            if (images.length < 2) return images[0];
+
+            // Match and stitch pairs
+            let stitched = images[0];
+
+            for (let i = 1; i < images.length; i++) {
+                const offset = findPanoramaOffset(stitched, images[i]);
+                stitched = blendTranslatedImages(stitched, images[i], offset.dx, offset.dy, blendMode);
+            }
+
+            return stitched;
+        }
+
+        function findPanoramaOffset(img1, img2) {
+            const w1 = img1.width, h1 = img1.height;
+            const w2 = img2.width, h2 = img2.height;
+
+            const canvas1 = document.createElement('canvas');
+            canvas1.width = w1; canvas1.height = h1;
+            const ctx1 = canvas1.getContext('2d');
+            ctx1.drawImage(img1, 0, 0);
+            const gray1 = toGrayscale(ctx1.getImageData(0, 0, w1, h1));
+
+            const canvas2 = document.createElement('canvas');
+            canvas2.width = w2; canvas2.height = h2;
+            const ctx2 = canvas2.getContext('2d');
+            ctx2.drawImage(img2, 0, 0);
+            const gray2 = toGrayscale(ctx2.getImageData(0, 0, w2, h2));
+
+            const corners1 = harrisCornerDetection(gray1, w1, h1, 0.05, 0.008).slice(0, 220);
+            const corners2 = harrisCornerDetection(gray2, w2, h2, 0.05, 0.008).slice(0, 220);
+            const descs1 = computeSimpleDescriptors(corners1, img1, w1, h1);
+            const descs2 = computeSimpleDescriptors(corners2, img2, w2, h2);
+            const matches = matchDescriptors(descs1, descs2);
+
+            const best = estimateTranslationRANSAC(matches, corners1, corners2, 1200, Math.max(12, Math.min(w1, h1) * 0.025));
+            if (best && best.inliers >= 4) {
+                return { dx: best.dx, dy: best.dy, inliers: best.inliers };
+            }
+
+            return { dx: Math.round(w1 * 0.65), dy: 0, inliers: 0 };
+        }
+
+        function estimateTranslationRANSAC(matches, corners1, corners2, iterations, threshold) {
+            if (!matches || matches.length < 2) return null;
+            let best = null;
+
+            for (let iter = 0; iter < iterations; iter++) {
+                const sample = matches[Math.floor(Math.random() * matches.length)];
+                const p1 = corners1[sample.idx1];
+                const p2 = corners2[sample.idx2];
+                const dx = p1.x - p2.x;
+                const dy = p1.y - p2.y;
+                const inlierOffsets = [];
+
+                for (const match of matches) {
+                    const c1 = corners1[match.idx1];
+                    const c2 = corners2[match.idx2];
+                    const err = Math.hypot((c1.x - c2.x) - dx, (c1.y - c2.y) - dy);
+                    if (err <= threshold) {
+                        inlierOffsets.push({ dx: c1.x - c2.x, dy: c1.y - c2.y });
+                    }
+                }
+
+                if (!best || inlierOffsets.length > best.inliers) {
+                    const sortedDx = inlierOffsets.map(o => o.dx).sort((a, b) => a - b);
+                    const sortedDy = inlierOffsets.map(o => o.dy).sort((a, b) => a - b);
+                    const mid = Math.floor(inlierOffsets.length / 2);
+                    best = {
+                        dx: sortedDx[mid],
+                        dy: sortedDy[mid],
+                        inliers: inlierOffsets.length
+                    };
+                }
+            }
+
+            if (!best) return null;
+            if (!Number.isFinite(best.dx) || !Number.isFinite(best.dy)) return null;
+            if (Math.abs(best.dx) > Math.max(imgSafeWidth(corners1), imgSafeWidth(corners2)) * 1.5) return null;
+            if (Math.abs(best.dy) > Math.max(imgSafeHeight(corners1), imgSafeHeight(corners2)) * 0.8) return null;
+            return best;
+        }
+
+        function imgSafeWidth(corners) {
+            return Math.max(1, ...corners.map(c => c.x)) - Math.min(0, ...corners.map(c => c.x));
+        }
+
+        function imgSafeHeight(corners) {
+            return Math.max(1, ...corners.map(c => c.y)) - Math.min(0, ...corners.map(c => c.y));
+        }
+
+        function blendTranslatedImages(img1, img2, dx, dy, blendMode) {
+            const minX = Math.min(0, Math.floor(dx));
+            const minY = Math.min(0, Math.floor(dy));
+            const maxX = Math.max(img1.width, Math.ceil(dx + img2.width));
+            const maxY = Math.max(img1.height, Math.ceil(dy + img2.height));
+            const outW = Math.max(1, maxX - minX);
+            const outH = Math.max(1, maxY - minY);
+            const tx = -minX;
+            const ty = -minY;
+            const x2 = Math.round(dx + tx);
+            const y2 = Math.round(dy + ty);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(img1, tx, ty);
+
+            const base = ctx.getImageData(0, 0, outW, outH);
+            const baseData = base.data;
+
+            const img2Canvas = document.createElement('canvas');
+            img2Canvas.width = img2.width;
+            img2Canvas.height = img2.height;
+            const img2Ctx = img2Canvas.getContext('2d');
+            img2Ctx.drawImage(img2, 0, 0);
+            const img2Data = img2Ctx.getImageData(0, 0, img2.width, img2.height).data;
+
+            for (let y = 0; y < img2.height; y++) {
+                const oy = y + y2;
+                if (oy < 0 || oy >= outH) continue;
+                for (let x = 0; x < img2.width; x++) {
+                    const ox = x + x2;
+                    if (ox < 0 || ox >= outW) continue;
+
+                    const outIdx = (oy * outW + ox) * 4;
+                    const srcIdx = (y * img2.width + x) * 4;
+                    const hasBase = baseData[outIdx] > 0 || baseData[outIdx + 1] > 0 || baseData[outIdx + 2] > 0;
+
+                    if (!hasBase || blendMode === 'none' || blendMode === 'direct') {
+                        baseData[outIdx] = img2Data[srcIdx];
+                        baseData[outIdx + 1] = img2Data[srcIdx + 1];
+                        baseData[outIdx + 2] = img2Data[srcIdx + 2];
+                        baseData[outIdx + 3] = 255;
+                        continue;
+                    }
+
+                    const edgeDist = Math.min(x, img2.width - 1 - x, y, img2.height - 1 - y);
+                    const feather = Math.max(1, Math.min(img2.width, img2.height) * 0.18);
+                    let alpha = blendMode === 'feather' || blendMode === 'pyramid'
+                        ? Math.min(1, Math.max(0, edgeDist / feather))
+                        : Math.min(1, Math.max(0, x / Math.max(1, img2.width * 0.35)));
+
+                    baseData[outIdx] = baseData[outIdx] * (1 - alpha) + img2Data[srcIdx] * alpha;
+                    baseData[outIdx + 1] = baseData[outIdx + 1] * (1 - alpha) + img2Data[srcIdx + 1] * alpha;
+                    baseData[outIdx + 2] = baseData[outIdx + 2] * (1 - alpha) + img2Data[srcIdx + 2] * alpha;
+                    baseData[outIdx + 3] = 255;
+                }
+            }
+
+            ctx.putImageData(base, 0, 0);
+            return canvas;
+        }
+
+        function findTransform(img1, img2) {
+            const w1 = img1.width, h1 = img1.height;
+            const w2 = img2.width, h2 = img2.height;
+
+            // Get grayscale
+            const canvas1 = document.createElement('canvas');
+            canvas1.width = w1; canvas1.height = h1;
+            const ctx1 = canvas1.getContext('2d');
+            ctx1.drawImage(img1, 0, 0);
+            const gray1 = toGrayscale(ctx1.getImageData(0, 0, w1, h1));
+
+            const canvas2 = document.createElement('canvas');
+            canvas2.width = w2; canvas2.height = h2;
+            const ctx2 = canvas2.getContext('2d');
+            ctx2.drawImage(img2, 0, 0);
+            const gray2 = toGrayscale(ctx2.getImageData(0, 0, w2, h2));
+
+            // Detect corners
+            const corners1 = harrisCornerDetection(gray1, w1, h1, 0.05, 0.01).slice(0, 30);
+            const corners2 = harrisCornerDetection(gray2, w2, h2, 0.05, 0.01).slice(0, 30);
+
+            // Compute simple matching
+            const descs1 = computeSimpleDescriptors(corners1, img1, w1, h1);
+            const descs2 = computeSimpleDescriptors(corners2, img2, w2, h2);
+            const matches = matchDescriptors(descs1, descs2);
+
+            if (matches.length < 4) {
+                // Fallback: assume horizontal translation
+                return [[1, 0, -w2 * 0.3], [0, 1, 0], [0, 0, 1]];
+            }
+
+            // RANSAC for homography
+            const H = computeHomographyRANSAC(matches, corners1, corners2, 1000, 5);
+            if (!H) {
+                return [[1, 0, -w2 * 0.3], [0, 1, 0], [0, 0, 1]];
+            }
+            return H;
+        }
+
+        function blendImages(img1, img2, H, blendMode) {
+            // H is the homography: img1_pt = H @ img2_pt
+            // To sample img2 from output pixels in img1 coords, we also need H_inv.
+
+            // Compute inverse homography to go from img1 coords back to img2 coords
+            const H_inv = invertMatrix3x3(H);
+
+            // Compute output bounds - where img2 corners land in img1 coordinate system
+            const img1Corners = [[0, 0, 1], [img1.width, 0, 1], [0, img1.height, 1], [img1.width, img1.height, 1]];
+            const img2Corners = [[0, 0, 1], [img2.width, 0, 1], [0, img2.height, 1], [img2.width, img2.height, 1]];
+
+            let minX = 0, minY = 0, maxX = img1.width, maxY = img1.height;
+
+            // Transform img2 corners using H (from img2 coords to img1 coords)
+            img2Corners.forEach(c => {
+                const w = H[2][0] * c[0] + H[2][1] * c[1] + H[2][2];
+                const x = (H[0][0] * c[0] + H[0][1] * c[1] + H[0][2]) / w;
+                const y = (H[1][0] * c[0] + H[1][1] * c[1] + H[1][2]) / w;
+                minX = Math.min(minX, x);
+                minY = Math.min(minY, y);
+                maxX = Math.max(maxX, x);
+                maxY = Math.max(maxY, y);
+            });
+
+            const outW = Math.ceil(maxX - minX);
+            const outH = Math.ceil(maxY - minY);
+
+            const canvas = document.createElement('canvas');
+            canvas.width = outW;
+            canvas.height = outH;
+            const ctx = canvas.getContext('2d');
+
+            // Fill with black
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, outW, outH);
+
+            // Translate to positive coordinates
+            const tx = -minX, ty = -minY;
+
+            // Draw img1 at offset
+            ctx.drawImage(img1, tx, ty);
+
+            // Create image data for img1 to check which pixels are filled
+            const img1Data = ctx.getImageData(0, 0, outW, outH);
+            const filled = new Uint8Array(outW * outH);
+            for (let i = 0; i < outW * outH; i++) {
+                filled[i] = (img1Data.data[i * 4] > 0 || img1Data.data[i * 4 + 1] > 0 || img1Data.data[i * 4 + 2] > 0) ? 1 : 0;
+            }
+
+            // Reset canvas and redraw img1
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, outW, outH);
+            ctx.drawImage(img1, tx, ty);
+
+            // Create image data for img2
+            const img2Canvas = document.createElement('canvas');
+            img2Canvas.width = img2.width;
+            img2Canvas.height = img2.height;
+            const img2Ctx = img2Canvas.getContext('2d');
+            img2Ctx.drawImage(img2, 0, 0);
+
+            // Get img2 data
+            const img2Data = img2Ctx.getImageData(0, 0, img2.width, img2.height);
+
+            // Apply blending
+            const imgData = ctx.getImageData(0, 0, outW, outH);
+            const data = imgData.data;
+
+            // Calculate overlap region for blending
+            // Assume overlap is on the left side of img2 (img2 is to the right of img1)
+            const overlapWidth = img1.width * 0.4;  // Estimate overlap width
+
+            for (let y = 0; y < outH; y++) {
+                for (let x = 0; x < outW; x++) {
+                    // For each output pixel at (x, y) in img1 coords,
+                    // find the corresponding source in img2 using H_inv (inverse mapping)
+                    const ptX = x + minX;
+                    const ptY = y + minY;
+
+                    // Use H_inv to map from output coords (in img1 system) to img2 coords
+                    const srcX = H_inv[0][0] * ptX + H_inv[0][1] * ptY + H_inv[0][2];
+                    const srcY = H_inv[1][0] * ptX + H_inv[1][1] * ptY + H_inv[1][2];
+                    const srcW = H_inv[2][0] * ptX + H_inv[2][1] * ptY + H_inv[2][2];
+                    const sx = srcX / srcW, sy = srcY / srcW;
+
+                    if (sx >= 0 && sx < img2.width - 1 && sy >= 0 && sy < img2.height - 1) {
+                        // Bilinear interpolation for img2
+                        const x0 = Math.floor(sx), y0 = Math.floor(sy);
+                        const fx = sx - x0, fy = sy - y0;
+
+                        const idx = (y * outW + x) * 4;
+
+                        // Four corner pixels for bilinear
+                        const getPixel = (px, py) => {
+                            px = Math.min(img2.width - 1, Math.max(0, px));
+                            py = Math.min(img2.height - 1, Math.max(0, py));
+                            const i = (py * img2.width + px) * 4;
+                            return [img2Data.data[i], img2Data.data[i+1], img2Data.data[i+2]];
+                        };
+
+                        const p00 = getPixel(x0, y0);
+                        const p01 = getPixel(x0 + 1, y0);
+                        const p10 = getPixel(x0, y0 + 1);
+                        const p11 = getPixel(x0 + 1, y0 + 1);
+
+                        const r2 = p00[0] * (1-fx) * (1-fy) + p01[0] * fx * (1-fy) + p10[0] * (1-fx) * fy + p11[0] * fx * fy;
+                        const g2 = p00[1] * (1-fx) * (1-fy) + p01[1] * fx * (1-fy) + p10[1] * (1-fx) * fy + p11[1] * fx * fy;
+                        const b2 = p00[2] * (1-fx) * (1-fy) + p01[2] * fx * (1-fy) + p10[2] * (1-fx) * fy + p11[2] * fx * fy;
+
+                        if (filled[y * outW + x]) {
+                            // Overlap region - use different blending modes
+                            if (blendMode === 'none' || blendMode === 'direct') {
+                                // Direct stitch: img2 overwrites img1
+                                data[idx] = r2;
+                                data[idx + 1] = g2;
+                                data[idx + 2] = b2;
+                            } else if (blendMode === 'linear') {
+                                // Linear blend: gradient from img1 to img2
+                                const relX = x / overlapWidth;  // Relative position in overlap
+                                const alpha = Math.min(1, Math.max(0, relX));
+                                data[idx] = data[idx] * (1 - alpha) + r2 * alpha;
+                                data[idx + 1] = data[idx + 1] * (1 - alpha) + g2 * alpha;
+                                data[idx + 2] = data[idx + 2] * (1 - alpha) + b2 * alpha;
+                            } else if (blendMode === 'feather') {
+                                // Feather: distance-based blending
+                                const dist = Math.min(sx, img2.width - sx, sy, img2.height - sy);
+                                const featherDist = Math.min(img2.width, img2.height) / 4;
+                                const alpha = dist < featherDist ? dist / featherDist : 1;
+                                data[idx] = data[idx] * (1 - alpha) + r2 * alpha;
+                                data[idx + 1] = data[idx + 1] * (1 - alpha) + g2 * alpha;
+                                data[idx + 2] = data[idx + 2] * (1 - alpha) + b2 * alpha;
+                            } else if (blendMode === 'pyramid') {
+                                // Pyramid blend: average
+                                data[idx] = (data[idx] + r2) / 2;
+                                data[idx + 1] = (data[idx + 1] + g2) / 2;
+                                data[idx + 2] = (data[idx + 2] + b2) / 2;
+                            }
+                        } else {
+                            // Outside img1, just write img2
+                            data[idx] = r2;
+                            data[idx + 1] = g2;
+                            data[idx + 2] = b2;
+                        }
+                    }
+                }
+            }
+
+            ctx.putImageData(imgData, 0, 0);
+            return canvas;
+        }
+
+        function invertMatrix3x3(H) {
+            // Compute inverse of 3x3 homography matrix
+            const det = H[0][0] * (H[1][1] * H[2][2] - H[1][2] * H[2][1])
+                      - H[0][1] * (H[1][0] * H[2][2] - H[1][2] * H[2][0])
+                      + H[0][2] * (H[1][0] * H[2][1] - H[1][1] * H[2][0]);
+
+            if (Math.abs(det) < 1e-10) {
+                return [[1, 0, 0], [0, 1, 0], [0, 0, 1]];
+            }
+
+            const invDet = 1 / det;
+            return [
+                [
+                    (H[1][1] * H[2][2] - H[1][2] * H[2][1]) * invDet,
+                    (H[0][2] * H[2][1] - H[0][1] * H[2][2]) * invDet,
+                    (H[0][1] * H[1][2] - H[0][2] * H[1][1]) * invDet
+                ],
+                [
+                    (H[1][2] * H[2][0] - H[1][0] * H[2][2]) * invDet,
+                    (H[0][0] * H[2][2] - H[0][2] * H[2][0]) * invDet,
+                    (H[0][2] * H[1][0] - H[0][0] * H[1][2]) * invDet
+                ],
+                [
+                    (H[1][0] * H[2][1] - H[1][1] * H[2][0]) * invDet,
+                    (H[0][1] * H[2][0] - H[0][0] * H[2][1]) * invDet,
+                    (H[0][0] * H[1][1] - H[0][1] * H[1][0]) * invDet
+                ]
+            ];
+        }
+
+        // Initialize
+        updateMatchingSteps();
+    </script>
+</body>
+</html>
